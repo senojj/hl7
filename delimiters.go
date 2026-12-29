@@ -38,7 +38,7 @@ func DefaultDelimiters() Delimiters {
 	}
 }
 
-func ExtractDelimiters(data []byte, delimiters *Delimiters) error {
+func Extract(data []byte, delimiters *Delimiters) error {
 	const minLength int = 9
 
 	if len(data) < minLength {

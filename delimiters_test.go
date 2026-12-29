@@ -35,7 +35,7 @@ func TestDefaultDelimiters(t *testing.T) {
 	}
 }
 
-func TestExtractDelimiters(t *testing.T) {
+func TestExtract(t *testing.T) {
 	tests := []struct {
 		name string
 		in   []byte
@@ -69,7 +69,7 @@ func TestExtractDelimiters(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := hl7.DefaultDelimiters()
 
-			err := hl7.ExtractDelimiters(tt.in, &got)
+			err := hl7.Extract(tt.in, &got)
 			if err != nil {
 				t.Fatalf("error = %v, want nil", err)
 			}
@@ -85,7 +85,7 @@ func TestExtractDelimiters(t *testing.T) {
 	}
 }
 
-func TestExtractDelimiters_Invalid(t *testing.T) {
+func TestExtract_Invalid(t *testing.T) {
 	tests := []struct {
 		name string
 		in   []byte
@@ -112,7 +112,7 @@ func TestExtractDelimiters_Invalid(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := hl7.DefaultDelimiters()
 
-			err := hl7.ExtractDelimiters(tt.in, &got)
+			err := hl7.Extract(tt.in, &got)
 			if err == nil {
 				t.Fatalf("expected error, got nil; delimiters: %#v", got)
 			}

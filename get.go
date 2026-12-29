@@ -32,7 +32,7 @@ func GetPath(b []byte, p Path) (value []byte, ok bool, err error) {
 
 	delimiters := DefaultDelimiters()
 
-	err = ExtractDelimiters(b, &delimiters)
+	err = Extract(b, &delimiters)
 	if err != nil {
 		return nil, false, err
 	}

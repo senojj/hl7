@@ -38,7 +38,7 @@ func parse(b []byte, m *Message) error {
 
 	delimiters := DefaultDelimiters()
 
-	err := ExtractDelimiters(b, &delimiters)
+	err := Extract(b, &delimiters)
 	if err != nil {
 		return err
 	}
