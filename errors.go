@@ -7,7 +7,7 @@ import (
 var (
 	ErrNotFound          error = errors.New("not found")
 	ErrInvalidSyntax     error = errors.New("invalid syntax")
-	ErrInvalidLocation   error = errors.New("invalid location")
+	ErrInvalidPath       error = errors.New("invalid path")
 	ErrInvalidDelimiters error = errors.New("invalid delimiters")
 	ErrInvalidMessage    error = errors.New("invalid message")
 )

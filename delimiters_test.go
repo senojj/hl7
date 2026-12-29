@@ -119,4 +119,3 @@ func TestExtractDelimiters_Invalid(t *testing.T) {
 		})
 	}
 }
-

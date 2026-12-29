@@ -19,22 +19,22 @@ import (
 	"testing"
 )
 
-func TestParseLocation_Valid(t *testing.T) {
+func TestCompilePath_Valid(t *testing.T) {
 	cases := []struct {
 		input string
-		want  Location
+		want  Path
 	}{
 		{
 			input: "PID",
-			want:  Location{segment: [3]byte{'P', 'I', 'D'}},
+			want:  Path{segment: [3]byte{'P', 'I', 'D'}},
 		},
 		{
 			input: "PID-5",
-			want:  Location{segment: [3]byte{'P', 'I', 'D'}, field: 5},
+			want:  Path{segment: [3]byte{'P', 'I', 'D'}, field: 5},
 		},
 		{
 			input: "PID-5-1",
-			want: Location{
+			want: Path{
 				segment:   [3]byte{'P', 'I', 'D'},
 				field:     5,
 				component: 1,
@@ -42,7 +42,7 @@ func TestParseLocation_Valid(t *testing.T) {
 		},
 		{
 			input: "PID-5-1-2",
-			want: Location{
+			want: Path{
 				segment:      [3]byte{'P', 'I', 'D'},
 				field:        5,
 				component:    1,
@@ -51,14 +51,14 @@ func TestParseLocation_Valid(t *testing.T) {
 		},
 		{
 			input: "PID(2)",
-			want: Location{
+			want: Path{
 				segment:    [3]byte{'P', 'I', 'D'},
 				occurrence: 2,
 			},
 		},
 		{
 			input: "PID(2)-5",
-			want: Location{
+			want: Path{
 				segment:    [3]byte{'P', 'I', 'D'},
 				occurrence: 2,
 				field:      5,
@@ -66,7 +66,7 @@ func TestParseLocation_Valid(t *testing.T) {
 		},
 		{
 			input: "PID-5(3)",
-			want: Location{
+			want: Path{
 				segment:    [3]byte{'P', 'I', 'D'},
 				field:      5,
 				repetition: 3,
@@ -74,7 +74,7 @@ func TestParseLocation_Valid(t *testing.T) {
 		},
 		{
 			input: "PID-5(3)-1",
-			want: Location{
+			want: Path{
 				segment:    [3]byte{'P', 'I', 'D'},
 				field:      5,
 				repetition: 3,
@@ -83,7 +83,7 @@ func TestParseLocation_Valid(t *testing.T) {
 		},
 		{
 			input: "PID(1)-5(2)-3-4",
-			want: Location{
+			want: Path{
 				segment:      [3]byte{'P', 'I', 'D'},
 				occurrence:   1,
 				field:        5,
@@ -94,7 +94,7 @@ func TestParseLocation_Valid(t *testing.T) {
 		},
 		{
 			input: "MSH-9-1",
-			want: Location{
+			want: Path{
 				segment:   [3]byte{'M', 'S', 'H'},
 				field:     9,
 				component: 1,
@@ -102,21 +102,21 @@ func TestParseLocation_Valid(t *testing.T) {
 		},
 		{
 			input: "PID-12",
-			want: Location{
+			want: Path{
 				segment: [3]byte{'P', 'I', 'D'},
 				field:   12,
 			},
 		},
 		{
 			input: "OBX(15)",
-			want: Location{
+			want: Path{
 				segment:    [3]byte{'O', 'B', 'X'},
 				occurrence: 15,
 			},
 		},
 		{
 			input: "PID-3(10)",
-			want: Location{
+			want: Path{
 				segment:    [3]byte{'P', 'I', 'D'},
 				field:      3,
 				repetition: 10,
@@ -124,19 +124,19 @@ func TestParseLocation_Valid(t *testing.T) {
 		},
 		{
 			input: "MSH-0",
-			want:  Location{segment: [3]byte{'M', 'S', 'H'}, field: 0},
+			want:  Path{segment: [3]byte{'M', 'S', 'H'}, field: 0},
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.input, func(t *testing.T) {
-			got, err := ParseLocation(tc.input)
+			got, err := CompilePath(tc.input)
 			if err != nil {
-				t.Fatalf("ParseLocation(%q) returned error: %v", tc.input, err)
+				t.Fatalf("CompilePath(%q) returned error: %v", tc.input, err)
 			}
 			if got != tc.want {
 				t.Errorf(
-					"ParseLocation(%q) = %+v, want %+v",
+					"CompilePath(%q) = %#v, want %#v",
 					tc.input,
 					got,
 					tc.want,
@@ -146,7 +146,7 @@ func TestParseLocation_Valid(t *testing.T) {
 	}
 }
 
-func TestParseLocation_Invalid(t *testing.T) {
+func TestCompilePath_Invalid(t *testing.T) {
 	cases := []string{
 		"",
 		"P",
@@ -184,9 +184,9 @@ func TestParseLocation_Invalid(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc, func(t *testing.T) {
-			_, err := ParseLocation(tc)
-			if !errors.Is(err, ErrInvalidLocation) {
-				t.Errorf("expected InvalidLocation error, got: %v", err)
+			_, err := CompilePath(tc)
+			if !errors.Is(err, ErrInvalidPath) {
+				t.Errorf("expected InvalidPath error, got: %v", err)
 			}
 		})
 	}

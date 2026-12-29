@@ -21,66 +21,66 @@ import (
 	"github.com/senojj/hl7/internal/twiddle"
 )
 
-func QueryLocation(message []byte, loc Location) ([]byte, error) {
-	if message[len(message)-1] != '\r' {
-		return nil, fmt.Errorf(
+func GetPath(b []byte, p Path) (value []byte, ok bool, err error) {
+	if b[len(b)-1] != '\r' {
+		return nil, false, fmt.Errorf(
 			"%w: improper termination: 0x%02X",
 			ErrInvalidMessage,
-			message[len(message)-1],
+			b[len(b)-1],
 		)
 	}
 
 	delimiters := DefaultDelimiters()
 
-	err := ExtractDelimiters(message, &delimiters)
+	err = ExtractDelimiters(b, &delimiters)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	var occurrence uint32
 
-	for len(message) > 2 {
-		if loc.segment == [3]byte{message[0], message[1], message[2]} {
-			if loc.occurrence == occurrence {
+	for len(b) > 2 {
+		if p.segment == [3]byte{b[0], b[1], b[2]} {
+			if p.occurrence == occurrence {
 				break
 			}
 			occurrence++
 		}
 
-		idx := bytes.IndexByte(message, SegmentTerminator)
+		idx := bytes.IndexByte(b, SegmentTerminator)
 		if idx == -1 {
-			return nil, fmt.Errorf(
+			return nil, false, fmt.Errorf(
 				"%w: missing segment terminator",
 				ErrInvalidMessage,
 			)
 		}
-		message = message[idx+1:]
+		b = b[idx+1:]
 	}
 
-	if len(message) == 0 {
-		return nil, ErrNotFound
+	if len(b) == 0 {
+		return nil, false, nil
 	}
 
-	idx := bytes.IndexByte(message, SegmentTerminator)
-	segment := message[:idx]
+	idx := bytes.IndexByte(b, SegmentTerminator)
+	segment := b[:idx]
 
 	if len(segment) < 3 {
-		return nil, fmt.Errorf(
+		return nil, false, fmt.Errorf(
 			"%w: invalid segment identifier: %s",
 			ErrInvalidMessage,
 			segment,
 		)
 	}
 
-	if loc.field < 1 {
-		return segment, nil
+	if p.field < 1 {
+		return segment, true, nil
 	}
 
 	field := segment
 
-	idx = twiddle.IndexNthByte(field, delimiters.Field, int(loc.field))
+	idx = twiddle.IndexNthByte(field, delimiters.Field, int(p.field))
 	if idx == -1 {
-		return nil, ErrNotFound
+		return nil, false, nil
 	}
 	field = segment[idx+1:]
 
@@ -91,14 +91,14 @@ func QueryLocation(message []byte, loc Location) ([]byte, error) {
 
 	repetition := field
 
-	if loc.repetition > 0 {
+	if p.repetition > 0 {
 		idx = twiddle.IndexNthByte(
 			repetition,
 			delimiters.Repetition,
-			int(loc.repetition),
+			int(p.repetition),
 		)
 		if idx == -1 {
-			return nil, ErrNotFound
+			return nil, false, nil
 		}
 		repetition = repetition[idx+1:]
 	}
@@ -108,20 +108,20 @@ func QueryLocation(message []byte, loc Location) ([]byte, error) {
 		repetition = repetition[:idx]
 	}
 
-	if loc.component < 1 {
-		return repetition, nil
+	if p.component < 1 {
+		return repetition, len(repetition) > 0, nil
 	}
 
 	component := repetition
 
-	if loc.component > 1 {
+	if p.component > 1 {
 		idx = twiddle.IndexNthByte(
 			component,
 			delimiters.Component,
-			int(loc.component)-1,
+			int(p.component)-1,
 		)
 		if idx == -1 {
-			return nil, ErrNotFound
+			return nil, false, nil
 		}
 		component = component[idx+1:]
 	}
@@ -131,20 +131,20 @@ func QueryLocation(message []byte, loc Location) ([]byte, error) {
 		component = component[:idx]
 	}
 
-	if loc.subcomponent < 1 {
-		return component, nil
+	if p.subcomponent < 1 {
+		return component, len(component) > 0, nil
 	}
 
 	subcomponent := component
 
-	if loc.subcomponent > 1 {
+	if p.subcomponent > 1 {
 		idx = twiddle.IndexNthByte(
 			subcomponent,
 			delimiters.Subcomponent,
-			int(loc.subcomponent)-1,
+			int(p.subcomponent)-1,
 		)
 		if idx == -1 {
-			return nil, ErrNotFound
+			return nil, false, nil
 		}
 		subcomponent = subcomponent[idx+1:]
 	}
@@ -154,13 +154,21 @@ func QueryLocation(message []byte, loc Location) ([]byte, error) {
 		subcomponent = subcomponent[:idx]
 	}
 
-	return subcomponent, nil
+	return subcomponent, len(subcomponent) > 0, nil
 }
 
-func Query(message []byte, location string) ([]byte, error) {
-	loc, err := ParseLocation(location)
+func Get(b []byte, path string) (value []byte, ok bool, err error) {
+	p, err := CompilePath(path)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return QueryLocation(message, loc)
+	return GetPath(b, p)
+}
+
+func GetString(b []byte, path string) (value string, ok bool, err error) {
+	val, ok, err := Get(b, path)
+	if !ok {
+		return "", false, err
+	}
+	return string(val), true, err
 }

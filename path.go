@@ -17,6 +17,9 @@ package hl7
 import (
 	"fmt"
 	"math"
+
+	"strconv"
+	"strings"
 )
 
 const (
@@ -42,7 +45,7 @@ const (
 	componentEnd    uint16 = component | '-'
 )
 
-type Location struct {
+type Path struct {
 	segment      [3]byte
 	occurrence   uint32
 	field        uint32
@@ -51,35 +54,65 @@ type Location struct {
 	subcomponent uint32
 }
 
+func (p *Path) String() string {
+	var builder strings.Builder
+	var buf [10]byte
+
+	builder.WriteString(string(p.segment[:]))
+	if p.occurrence > 0 {
+		builder.WriteByte('(')
+		builder.Write(strconv.AppendUint(buf[:0], uint64(p.occurrence), 10))
+		builder.WriteByte(')')
+	}
+	if p.field > 0 {
+		builder.WriteByte('-')
+		builder.Write(strconv.AppendUint(buf[:0], uint64(p.field), 10))
+	}
+	if p.repetition > 0 {
+		builder.WriteByte('(')
+		builder.Write(strconv.AppendUint(buf[:0], uint64(p.repetition), 10))
+		builder.WriteByte(')')
+	}
+	if p.component > 0 {
+		builder.WriteByte('-')
+		builder.Write(strconv.AppendUint(buf[:0], uint64(p.component), 10))
+	}
+	if p.subcomponent > 0 {
+		builder.WriteByte('-')
+		builder.Write(strconv.AppendUint(buf[:0], uint64(p.subcomponent), 10))
+	}
+	return builder.String()
+}
+
 func alphaNumeric(b uint8) bool {
 	return (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
 }
 
 const maxNumber uint32 = math.MaxUint32 / 10
 
-// ParseLocation parses a terser-style Location string such as
-// "PID-5(1)-2-3" into a Location.
-func ParseLocation(s string) (Location, error) {
-	var loc Location
+// CompilePath parses a terser-style path string such as
+// "PID-5(1)-2-3" into a Path.
+func CompilePath(s string) (Path, error) {
+	var p Path
 	if len(s) < 3 {
-		return loc, fmt.Errorf(
+		return Path{}, fmt.Errorf(
 			"%w: value length too short: %d",
-			ErrInvalidLocation,
+			ErrInvalidPath,
 			len(s),
 		)
 	}
 
 	if !alphaNumeric(s[0]) || !alphaNumeric(s[1]) || !alphaNumeric(s[2]) {
-		return loc, fmt.Errorf(
+		return Path{}, fmt.Errorf(
 			"%w: invalid byte in segment id: %x %x %x",
-			ErrInvalidLocation,
+			ErrInvalidPath,
 			s[0],
 			s[1],
 			s[2],
 		)
 	}
 
-	loc.segment = [3]byte{s[0], s[1], s[2]}
+	p.segment = [3]byte{s[0], s[1], s[2]}
 
 	state := segment
 	var num uint32
@@ -90,17 +123,17 @@ func ParseLocation(s string) (Location, error) {
 
 		if c >= '0' && c <= '9' {
 			if state&(occurrence|field|repetition|component|subcomponent) == 0 {
-				return Location{}, fmt.Errorf(
+				return Path{}, fmt.Errorf(
 					"%w: invalid state: 0x%02X, 0x%02X",
-					ErrInvalidLocation,
+					ErrInvalidPath,
 					state>>8,
 					uint8(state),
 				)
 			}
 			if num > maxNumber {
-				return Location{}, fmt.Errorf(
+				return Path{}, fmt.Errorf(
 					"%w: number overflow %d",
-					ErrInvalidLocation,
+					ErrInvalidPath,
 					num,
 				)
 			}
@@ -118,12 +151,12 @@ func ParseLocation(s string) (Location, error) {
 
 		case occurrenceClose:
 			if !hasDigits {
-				return Location{}, fmt.Errorf(
+				return Path{}, fmt.Errorf(
 					"%w: empty occurrence",
-					ErrInvalidLocation,
+					ErrInvalidPath,
 				)
 			}
-			loc.occurrence = num
+			p.occurrence = num
 			num, hasDigits = 0, false
 			state = segmentDone
 
@@ -132,34 +165,34 @@ func ParseLocation(s string) (Location, error) {
 
 		case fieldEnd:
 			if !hasDigits {
-				return Location{}, fmt.Errorf(
+				return Path{}, fmt.Errorf(
 					"%w: empty field",
-					ErrInvalidLocation,
+					ErrInvalidPath,
 				)
 			}
-			loc.field = num
+			p.field = num
 			num, hasDigits = 0, false
 			state = component
 
 		case repetitionOpen:
 			if !hasDigits {
-				return Location{}, fmt.Errorf(
+				return Path{}, fmt.Errorf(
 					"%w: empty field",
-					ErrInvalidLocation,
+					ErrInvalidPath,
 				)
 			}
-			loc.field = num
+			p.field = num
 			num, hasDigits = 0, false
 			state = repetition
 
 		case repetitionClose:
 			if !hasDigits {
-				return Location{}, fmt.Errorf(
+				return Path{}, fmt.Errorf(
 					"%w: empty repetition",
-					ErrInvalidLocation,
+					ErrInvalidPath,
 				)
 			}
-			loc.repetition = num
+			p.repetition = num
 			num, hasDigits = 0, false
 			state = fieldDone
 
@@ -168,19 +201,19 @@ func ParseLocation(s string) (Location, error) {
 
 		case componentEnd:
 			if !hasDigits {
-				return Location{}, fmt.Errorf(
+				return Path{}, fmt.Errorf(
 					"%w: empty component",
-					ErrInvalidLocation,
+					ErrInvalidPath,
 				)
 			}
-			loc.component = num
+			p.component = num
 			num, hasDigits = 0, false
 			state = subcomponent
 
 		default:
-			return Location{}, fmt.Errorf(
+			return Path{}, fmt.Errorf(
 				"%w: invalid state: 0x%02X, 0x%02X",
-				ErrInvalidLocation,
+				ErrInvalidPath,
 				state>>8,
 				uint8(state),
 			)
@@ -189,42 +222,50 @@ func ParseLocation(s string) (Location, error) {
 
 	switch state {
 	case segment, segmentDone, fieldDone:
-		return loc, nil
+		return p, nil
 
 	case field:
 		if !hasDigits {
-			return Location{}, fmt.Errorf(
+			return Path{}, fmt.Errorf(
 				"%w: empty field",
-				ErrInvalidLocation,
+				ErrInvalidPath,
 			)
 		}
-		loc.field = num
+		p.field = num
 
 	case component:
 		if !hasDigits {
-			return Location{}, fmt.Errorf(
+			return Path{}, fmt.Errorf(
 				"%w: empty component",
-				ErrInvalidLocation,
+				ErrInvalidPath,
 			)
 		}
-		loc.component = num
+		p.component = num
 
 	case subcomponent:
 		if !hasDigits {
-			return Location{}, fmt.Errorf(
+			return Path{}, fmt.Errorf(
 				"%w: empty subcomponent",
-				ErrInvalidLocation,
+				ErrInvalidPath,
 			)
 		}
-		loc.subcomponent = num
+		p.subcomponent = num
 
 	default:
-		return Location{}, fmt.Errorf(
+		return Path{}, fmt.Errorf(
 			"%w: invalid state: 0x%02X, 0x%02X",
-			ErrInvalidLocation,
+			ErrInvalidPath,
 			state>>8,
 			uint8(state),
 		)
 	}
-	return loc, nil
+	return p, nil
+}
+
+func MustCompilePath(path string) Path {
+	p, err := CompilePath(path)
+	if err != nil {
+		panic(err)
+	}
+	return p
 }

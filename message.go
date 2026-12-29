@@ -27,9 +27,9 @@ type Message struct {
 	offsets  []uint32
 }
 
-func Parse(b []byte) (*Message, error) {
+func parse(b []byte, m *Message) error {
 	if b[len(b)-1] != SegmentTerminator {
-		return nil, fmt.Errorf(
+		return fmt.Errorf(
 			"%w: improper termination: 0x%02x",
 			ErrInvalidMessage,
 			b[len(b)-1],
@@ -40,11 +40,10 @@ func Parse(b []byte) (*Message, error) {
 
 	err := ExtractDelimiters(b, &delimiters)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	var m Message
-	m.raw = b
+	m.raw = append(m.raw, b...)
 
 	m.children = append(
 		m.children,
@@ -114,83 +113,21 @@ func Parse(b []byte) (*Message, error) {
 		m.offsets = append(m.offsets, totalNodes)
 	}
 
+	return nil
+}
+
+func Parse(b []byte) (*Message, error) {
+	var m Message
+	err := parse(b, &m)
+	if err != nil {
+		return nil, err	
+	}
 	return &m, nil
 }
 
-func (m *Message) QueryLocation(loc Location) ([]byte, error) {
-	var segment []byte
-	n := loc.occurrence + 1
-	i := m.offsets[0]
-
-	for ; i < m.offsets[1]; i++ {
-		segStart, segEnd, _ := node.Unpack(m.children[i])
-		segment = m.raw[segStart:segEnd]
-		if loc.segment == [3]byte{segment[0], segment[1], segment[2]} {
-			n--
-			if n == 0 {
-				break
-			}
-		}
-	}
-
-	if n > 0 {
-		return nil, ErrNotFound
-	}
-
-	if loc.field < 1 {
-		return segment, nil
-	}
-
-	fieldStart := m.offsets[i]
-	fieldEnd := m.offsets[i+1]
-
-	fieldIdx := fieldStart + loc.field
-	if fieldIdx >= fieldEnd {
-		return nil, ErrNotFound
-	}
-
-	repStart := m.offsets[fieldIdx]
-	repEnd := m.offsets[fieldIdx+1]
-
-	repIdx := repStart + loc.repetition
-	if repIdx >= repEnd {
-		return nil, ErrNotFound
-	}
-
-	if loc.component < 1 {
-		head, tail, _ := node.Unpack(m.children[repIdx])
-		return m.raw[head:tail], nil
-	}
-
-	compStart := m.offsets[repIdx]
-	compEnd := m.offsets[repIdx+1]
-
-	compIdx := compStart + (loc.component - 1)
-	if compIdx >= compEnd {
-		return nil, ErrNotFound
-	}
-
-	if loc.subcomponent < 1 {
-		head, tail, _ := node.Unpack(m.children[compIdx])
-		return m.raw[head:tail], nil
-	}
-
-	subcompStart := m.offsets[compIdx]
-	subcompEnd := m.offsets[compIdx+1]
-
-	subcompIdx := subcompStart + (loc.subcomponent - 1)
-	if subcompIdx >= subcompEnd {
-		return nil, ErrNotFound
-	}
-
-	head, tail, _ := node.Unpack(m.children[subcompIdx])
-	return m.raw[head:tail], nil
-}
-
-func (m *Message) Query(location string) ([]byte, error) {
-	loc, err := ParseLocation(location)
-	if err != nil {
-		return nil, err
-	}
-	return m.QueryLocation(loc)
+func (m *Message) Reset(b []byte) error {
+	m.raw = m.raw[:0]
+	m.children = m.children[:0]
+	m.offsets = m.offsets[:0]	
+	return parse(b, m)
 }
