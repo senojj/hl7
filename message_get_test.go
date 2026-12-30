@@ -189,4 +189,3 @@ func BenchmarkMessageGetPath(b *testing.B) {
 		})
 	}
 }
-
