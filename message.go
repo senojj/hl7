@@ -16,8 +16,78 @@ package hl7
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
+	"math/bits"
+	"slices"
 )
+
+const ones = uint64(0x0101010101010101)
+
+type counter struct {
+	car uint64
+	fld uint64
+	rep uint64
+	cmp uint64
+	sub uint64
+}
+
+func match(word, broadcast uint64) uint64 {
+	x := word ^ broadcast
+	return (x - ones) &^ x & 0x8080808080808080
+}
+
+func count(b []byte, delims Delimiters) uint32 {
+	n := len(b)
+	if n <= 8 {
+		return 0
+	}
+
+	c := counter{
+		car: ones * uint64(SegmentTerminator),
+		fld: ones * uint64(delims.Field),
+		rep: ones * uint64(delims.Repetition),
+		cmp: ones * uint64(delims.Component),
+		sub: ones * uint64(delims.Subcomponent),
+	}
+	
+	if b[n-1] == SegmentTerminator {
+		n--
+	}
+
+	ctr := uint32(4)
+	i := indexNthByte(b, delims.Field, 2) 
+	if i == -1 {
+		return ctr
+	}
+	i++
+
+	for i+8 <= n {
+		word := binary.LittleEndian.Uint64(b[i:])
+		
+		hits := match(word, c.car) |
+				match(word, c.fld) |
+				match(word, c.rep) |
+				match(word, c.cmp) |
+				match(word, c.sub)
+
+		ctr += uint32(bits.OnesCount64(hits))
+		i += 8
+	}
+
+	for ; i < n; i++ {
+		word := uint64(b[i]) * ones
+		if (match(word, c.car) |
+			match(word, c.fld) |
+			match(word, c.rep) |
+			match(word, c.cmp) |
+			match(word, c.sub)) != 0 {
+			ctr++
+		}
+	}
+	
+	return ctr
+}
 
 func pack(start, end uint32) uint64 {
 	return uint64(start) | (uint64(end) << 32)
@@ -27,7 +97,13 @@ func unpack(n uint64) (start, end uint32) {
 	return uint32(n), uint32(n >> 32)
 }
 
+type noCopy struct{}
+
+func (*noCopy) Lock()   {}
+func (*noCopy) Unlock() {}
+
 type Message struct {
+	_        noCopy // causes go vet to flag accidental copies.
 	raw      []byte
 	children []uint64
 	offsets  []uint32
@@ -50,6 +126,11 @@ func parse(b []byte, m *Message) error {
 	}
 
 	m.raw = append(m.raw, b...)
+
+	size := count(b, delimiters)
+
+	m.children = slices.Grow(m.children, int(size))
+	m.offsets = slices.Grow(m.offsets, int(size+1))
 
 	m.children = append(
 		m.children,
