@@ -29,7 +29,7 @@ func TestMessageGetPath(t *testing.T) {
 
 		cases := []struct {
 			path hl7.Path
-			want  []byte
+			want []byte
 		}{
 			{
 				path: hl7.MustCompilePath("OBR"),
@@ -40,47 +40,47 @@ func TestMessageGetPath(t *testing.T) {
 			},
 			{
 				path: hl7.MustCompilePath("OBR-1"),
-				want:  []byte("1"),
+				want: []byte("1"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR(0)-1(0)-1-1"),
-				want:  []byte("1"),
+				want: []byte("1"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-2"),
-				want:  []byte("ORD1001"),
+				want: []byte("ORD1001"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-3"),
-				want:  []byte("FIL2001"),
+				want: []byte("FIL2001"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-4"),
-				want:  []byte("80053^COMPREHENSIVE METABOLIC PANEL^LN"),
+				want: []byte("80053^COMPREHENSIVE METABOLIC PANEL^LN"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-4-1"),
-				want:  []byte("80053"),
+				want: []byte("80053"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-4-2"),
-				want:  []byte("COMPREHENSIVE METABOLIC PANEL"),
+				want: []byte("COMPREHENSIVE METABOLIC PANEL"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-4-3"),
-				want:  []byte("LN"),
+				want: []byte("LN"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-5"),
-				want:  []byte(""),
+				want: []byte(""),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-6"),
-				want:  []byte(""),
+				want: []byte(""),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-7"),
-				want:  []byte("20261222193000"),
+				want: []byte("20261222193000"),
 			},
 			{
 				path: hl7.MustCompilePath("OBX(1)"),
@@ -92,31 +92,31 @@ func TestMessageGetPath(t *testing.T) {
 			},
 			{
 				path: hl7.MustCompilePath("OBX-2"),
-				want:  []byte("CWE"),
+				want: []byte("CWE"),
 			},
 			{
 				path: hl7.MustCompilePath("OBX(1)-2"),
-				want:  []byte("TX"),
+				want: []byte("TX"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-3(1)"),
-				want:  []byte("987-65-4321^^^SSA^SS"),
+				want: []byte("987-65-4321^^^SSA^SS"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-3(1)-4"),
-				want:  []byte("SSA"),
+				want: []byte("SSA"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-5-6"),
-				want:  []byte("PHD&MD"),
+				want: []byte("PHD&MD"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-5-6-1"),
-				want:  []byte("PHD"),
+				want: []byte("PHD"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-5-6-2"),
-				want:  []byte("MD"),
+				want: []byte("MD"),
 			},
 		}
 
@@ -127,6 +127,8 @@ func TestMessageGetPath(t *testing.T) {
 
 		for _, tc := range cases {
 			t.Run(tc.path.String(), func(t *testing.T) {
+				t.Parallel()
+
 				got, _ := message.GetPath(tc.path)
 				if !bytes.Equal(got, tc.want) {
 					t.Errorf("expected %q, got %q", tc.want, got)
@@ -154,6 +156,8 @@ func TestMessageGetPath(t *testing.T) {
 
 		for _, path := range paths {
 			t.Run(path.String(), func(t *testing.T) {
+				t.Parallel()
+
 				got, ok := message.GetPath(path)
 				if ok {
 					t.Errorf("unexpected found value, got %v", got)

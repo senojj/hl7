@@ -100,11 +100,10 @@ func (m *Message) Get(path string) (value []byte, ok bool, err error) {
 	return value, ok, nil
 }
 
-
 func (m *Message) GetString(path string) (value string, ok bool, err error) {
 	val, ok, err := m.Get(path)
 	if !ok || err != nil {
-		return "", ok, err	
+		return "", ok, err
 	}
 	return string(val), ok, err
 }

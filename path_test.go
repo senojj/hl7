@@ -19,175 +19,187 @@ import (
 	"testing"
 )
 
-func TestCompilePath_Valid(t *testing.T) {
-	cases := []struct {
-		input string
-		want  Path
-	}{
-		{
-			input: "PID",
-			want:  Path{segment: [3]byte{'P', 'I', 'D'}},
-		},
-		{
-			input: "PID-5",
-			want:  Path{segment: [3]byte{'P', 'I', 'D'}, field: 5},
-		},
-		{
-			input: "PID-5-1",
-			want: Path{
-				segment:   [3]byte{'P', 'I', 'D'},
-				field:     5,
-				component: 1,
-			},
-		},
-		{
-			input: "PID-5-1-2",
-			want: Path{
-				segment:      [3]byte{'P', 'I', 'D'},
-				field:        5,
-				component:    1,
-				subcomponent: 2,
-			},
-		},
-		{
-			input: "PID(2)",
-			want: Path{
-				segment:    [3]byte{'P', 'I', 'D'},
-				occurrence: 2,
-			},
-		},
-		{
-			input: "PID(2)-5",
-			want: Path{
-				segment:    [3]byte{'P', 'I', 'D'},
-				occurrence: 2,
-				field:      5,
-			},
-		},
-		{
-			input: "PID-5(3)",
-			want: Path{
-				segment:    [3]byte{'P', 'I', 'D'},
-				field:      5,
-				repetition: 3,
-			},
-		},
-		{
-			input: "PID-5(3)-1",
-			want: Path{
-				segment:    [3]byte{'P', 'I', 'D'},
-				field:      5,
-				repetition: 3,
-				component:  1,
-			},
-		},
-		{
-			input: "PID(1)-5(2)-3-4",
-			want: Path{
-				segment:      [3]byte{'P', 'I', 'D'},
-				occurrence:   1,
-				field:        5,
-				repetition:   2,
-				component:    3,
-				subcomponent: 4,
-			},
-		},
-		{
-			input: "MSH-9-1",
-			want: Path{
-				segment:   [3]byte{'M', 'S', 'H'},
-				field:     9,
-				component: 1,
-			},
-		},
-		{
-			input: "PID-12",
-			want: Path{
-				segment: [3]byte{'P', 'I', 'D'},
-				field:   12,
-			},
-		},
-		{
-			input: "OBX(15)",
-			want: Path{
-				segment:    [3]byte{'O', 'B', 'X'},
-				occurrence: 15,
-			},
-		},
-		{
-			input: "PID-3(10)",
-			want: Path{
-				segment:    [3]byte{'P', 'I', 'D'},
-				field:      3,
-				repetition: 10,
-			},
-		},
-		{
-			input: "MSH-0",
-			want:  Path{segment: [3]byte{'M', 'S', 'H'}, field: 0},
-		},
-	}
+func TestCompilePath(t *testing.T) {
+	t.Parallel()
 
-	for _, tc := range cases {
-		t.Run(tc.input, func(t *testing.T) {
-			got, err := CompilePath(tc.input)
-			if err != nil {
-				t.Fatalf("CompilePath(%q) returned error: %v", tc.input, err)
-			}
-			if got != tc.want {
-				t.Errorf(
-					"CompilePath(%q) = %#v, want %#v",
-					tc.input,
-					got,
-					tc.want,
-				)
-			}
-		})
-	}
-}
+	t.Run("Valid", func(t *testing.T) {
+		t.Parallel()
 
-func TestCompilePath_Invalid(t *testing.T) {
-	cases := []string{
-		"",
-		"P",
-		"PI",
-		"PID-",
-		"PID-5-",
-		"PID--5",
-		"PI-D",
-		"PID(2",
-		"PID2)",
-		"PID()",
-		"PID-5()",
-		"PID(a)",
-		"PID-5(a)",
-		"PID-a",
-		"PID-5-a",
-		"PID-5-1-a",
-		"PID-5-1-2-3",
-		"PID-5(2)(3)",
-		"PID(2)(3)",
-		"PID((2))",
-		"PID(2-3)",
-		"PI(2)D",
-		"PID-5)",
-		"PID-5-1-2(3)",
-		"PID-5*",
-		"PID-1 2",
-		"🙀🙀🙀",
-		"OBR(9🙀)",
-		"OBR-9🙀",
-		"OBR-1(9🙀)",
-		"OBR-1-9🙀",
-		"OBR-4-2-9🙀",
-	}
+		cases := []struct {
+			input string
+			want  Path
+		}{
+			{
+				input: "PID",
+				want:  Path{segment: [3]byte{'P', 'I', 'D'}},
+			},
+			{
+				input: "PID-5",
+				want:  Path{segment: [3]byte{'P', 'I', 'D'}, field: 5},
+			},
+			{
+				input: "PID-5-1",
+				want: Path{
+					segment:   [3]byte{'P', 'I', 'D'},
+					field:     5,
+					component: 1,
+				},
+			},
+			{
+				input: "PID-5-1-2",
+				want: Path{
+					segment:      [3]byte{'P', 'I', 'D'},
+					field:        5,
+					component:    1,
+					subcomponent: 2,
+				},
+			},
+			{
+				input: "PID(2)",
+				want: Path{
+					segment:    [3]byte{'P', 'I', 'D'},
+					occurrence: 2,
+				},
+			},
+			{
+				input: "PID(2)-5",
+				want: Path{
+					segment:    [3]byte{'P', 'I', 'D'},
+					occurrence: 2,
+					field:      5,
+				},
+			},
+			{
+				input: "PID-5(3)",
+				want: Path{
+					segment:    [3]byte{'P', 'I', 'D'},
+					field:      5,
+					repetition: 3,
+				},
+			},
+			{
+				input: "PID-5(3)-1",
+				want: Path{
+					segment:    [3]byte{'P', 'I', 'D'},
+					field:      5,
+					repetition: 3,
+					component:  1,
+				},
+			},
+			{
+				input: "PID(1)-5(2)-3-4",
+				want: Path{
+					segment:      [3]byte{'P', 'I', 'D'},
+					occurrence:   1,
+					field:        5,
+					repetition:   2,
+					component:    3,
+					subcomponent: 4,
+				},
+			},
+			{
+				input: "MSH-9-1",
+				want: Path{
+					segment:   [3]byte{'M', 'S', 'H'},
+					field:     9,
+					component: 1,
+				},
+			},
+			{
+				input: "PID-12",
+				want: Path{
+					segment: [3]byte{'P', 'I', 'D'},
+					field:   12,
+				},
+			},
+			{
+				input: "OBX(15)",
+				want: Path{
+					segment:    [3]byte{'O', 'B', 'X'},
+					occurrence: 15,
+				},
+			},
+			{
+				input: "PID-3(10)",
+				want: Path{
+					segment:    [3]byte{'P', 'I', 'D'},
+					field:      3,
+					repetition: 10,
+				},
+			},
+			{
+				input: "MSH-0",
+				want:  Path{segment: [3]byte{'M', 'S', 'H'}, field: 0},
+			},
+		}
 
-	for _, tc := range cases {
-		t.Run(tc, func(t *testing.T) {
-			_, err := CompilePath(tc)
-			if !errors.Is(err, ErrInvalidPath) {
-				t.Errorf("expected InvalidPath error, got: %v", err)
-			}
-		})
-	}
+		for _, tc := range cases {
+			t.Run(tc.input, func(t *testing.T) {
+				t.Parallel()
+
+				got, err := CompilePath(tc.input)
+				if err != nil {
+					t.Fatalf("CompilePath(%q) returned error: %v", tc.input, err)
+				}
+				if got != tc.want {
+					t.Errorf(
+						"CompilePath(%q) = %#v, want %#v",
+						tc.input,
+						got,
+						tc.want,
+					)
+				}
+			})
+		}
+	})
+
+	t.Run("Invalid", func(t *testing.T) {
+		t.Parallel()
+
+		cases := []string{
+			"",
+			"P",
+			"PI",
+			"PID-",
+			"PID-5-",
+			"PID--5",
+			"PI-D",
+			"PID(2",
+			"PID2)",
+			"PID()",
+			"PID-5()",
+			"PID(a)",
+			"PID-5(a)",
+			"PID-a",
+			"PID-5-a",
+			"PID-5-1-a",
+			"PID-5-1-2-3",
+			"PID-5(2)(3)",
+			"PID(2)(3)",
+			"PID((2))",
+			"PID(2-3)",
+			"PI(2)D",
+			"PID-5)",
+			"PID-5-1-2(3)",
+			"PID-5*",
+			"PID-1 2",
+			"🙀🙀🙀",
+			"OBR(9🙀)",
+			"OBR-9🙀",
+			"OBR-1(9🙀)",
+			"OBR-1-9🙀",
+			"OBR-4-2-9🙀",
+		}
+
+		for _, tc := range cases {
+			t.Run(tc, func(t *testing.T) {
+				t.Parallel()
+
+				_, err := CompilePath(tc)
+				if !errors.Is(err, ErrInvalidPath) {
+					t.Errorf("expected InvalidPath error, got: %v", err)
+				}
+			})
+		}
+	})
 }

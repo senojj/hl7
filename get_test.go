@@ -23,61 +23,65 @@ import (
 )
 
 func TestGetPath(t *testing.T) {
+	t.Parallel()
+
 	t.Run("Found", func(t *testing.T) {
+		t.Parallel()
+
 		cases := []struct {
 			path hl7.Path
-			want  []byte
+			want []byte
 		}{
 			{
 				path: hl7.MustCompilePath("OBR"),
 				want: []byte(
 					"OBR|1|ORD1001|FIL2001|80053^COMPREHENSIVE METABOLIC PA" +
-					"NEL^LN|||20261222193000",
+						"NEL^LN|||20261222193000",
 				),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-1"),
-				want:  []byte("1"),
+				want: []byte("1"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-2"),
-				want:  []byte("ORD1001"),
+				want: []byte("ORD1001"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-3"),
-				want:  []byte("FIL2001"),
+				want: []byte("FIL2001"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-4"),
-				want:  []byte("80053^COMPREHENSIVE METABOLIC PANEL^LN"),
+				want: []byte("80053^COMPREHENSIVE METABOLIC PANEL^LN"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-4-1"),
-				want:  []byte("80053"),
+				want: []byte("80053"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-4-2"),
-				want:  []byte("COMPREHENSIVE METABOLIC PANEL"),
+				want: []byte("COMPREHENSIVE METABOLIC PANEL"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-4-3"),
-				want:  []byte("LN"),
+				want: []byte("LN"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-5"),
-				want:  []byte(""),
+				want: []byte(""),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-6"),
-				want:  []byte(""),
+				want: []byte(""),
 			},
 			{
 				path: hl7.MustCompilePath("OBR-7"),
-				want:  []byte("20261222193000"),
+				want: []byte("20261222193000"),
 			},
 			{
 				path: hl7.MustCompilePath("OBR(0)-1(0)-1-1"),
-				want:  []byte("1"),
+				want: []byte("1"),
 			},
 			{
 				path: hl7.MustCompilePath("OBX(1)"),
@@ -89,36 +93,38 @@ func TestGetPath(t *testing.T) {
 			},
 			{
 				path: hl7.MustCompilePath("OBX-2"),
-				want:  []byte("CWE"),
+				want: []byte("CWE"),
 			},
 			{
 				path: hl7.MustCompilePath("OBX(1)-2"),
-				want:  []byte("TX"),
+				want: []byte("TX"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-3(1)"),
-				want:  []byte("987-65-4321^^^SSA^SS"),
+				want: []byte("987-65-4321^^^SSA^SS"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-3(1)-4"),
-				want:  []byte("SSA"),
+				want: []byte("SSA"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-5-6"),
-				want:  []byte("PHD&MD"),
+				want: []byte("PHD&MD"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-5-6-1"),
-				want:  []byte("PHD"),
+				want: []byte("PHD"),
 			},
 			{
 				path: hl7.MustCompilePath("PID-5-6-2"),
-				want:  []byte("MD"),
+				want: []byte("MD"),
 			},
 		}
 
 		for _, tc := range cases {
 			t.Run(tc.path.String(), func(t *testing.T) {
+				t.Parallel()
+
 				got, _, err := hl7.GetPath(golden, tc.path)
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
@@ -131,30 +137,34 @@ func TestGetPath(t *testing.T) {
 	})
 
 	t.Run("InvalidMessage", func(t *testing.T) {
+		t.Parallel()
+
 		cases := []struct {
 			name    string
 			message []byte
-			path   hl7.Path
+			path    hl7.Path
 		}{
 			{
 				name:    "short message",
 				message: []byte("M\r"),
-				path:   hl7.MustCompilePath("OBR"),
+				path:    hl7.MustCompilePath("OBR"),
 			},
 			{
 				name:    "missing MSH",
 				message: []byte("OBR|1|HELLO|WORLD\r"),
-				path:   hl7.MustCompilePath("OBR-1"),
+				path:    hl7.MustCompilePath("OBR-1"),
 			},
 			{
 				name:    "missing termination",
 				message: []byte("MSH|"),
-				path:   hl7.MustCompilePath("MSH"),
+				path:    hl7.MustCompilePath("MSH"),
 			},
 		}
 
 		for _, tc := range cases {
 			t.Run(tc.path.String(), func(t *testing.T) {
+				t.Parallel()
+
 				_, _, err := hl7.GetPath(tc.message, tc.path)
 				if !errors.Is(err, hl7.ErrInvalidMessage) {
 					t.Errorf("expected InvalidMessage error, got %v", err)
@@ -164,7 +174,9 @@ func TestGetPath(t *testing.T) {
 	})
 
 	t.Run("NotFound", func(t *testing.T) {
-		paths := []hl7.Path {
+		t.Parallel()
+
+		paths := []hl7.Path{
 			hl7.MustCompilePath("FFF"),
 			hl7.MustCompilePath("OBR(99)"),
 			hl7.MustCompilePath("OBR-99"),
@@ -175,15 +187,16 @@ func TestGetPath(t *testing.T) {
 
 		for _, path := range paths {
 			t.Run(path.String(), func(t *testing.T) {
+				t.Parallel()
+
 				val, ok, err := hl7.GetPath(golden, path)
 				if err != nil {
 					t.Errorf("unexpected error, got %v", err)
 				}
 				if ok {
-					t.Errorf("found unexpectedly, got %v", val)	
+					t.Errorf("found unexpectedly, got %v", val)
 				}
 			})
 		}
 	})
 }
-

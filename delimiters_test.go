@@ -21,6 +21,8 @@ import (
 )
 
 func TestDefaultDelimiters(t *testing.T) {
+	t.Parallel()
+
 	got := hl7.DefaultDelimiters()
 	want := hl7.Delimiters{
 		Field:        '|',
@@ -36,86 +38,98 @@ func TestDefaultDelimiters(t *testing.T) {
 }
 
 func TestExtract(t *testing.T) {
-	tests := []struct {
-		name string
-		in   []byte
-		want hl7.Delimiters
-	}{
-		{
-			name: "standard",
-			in:   []byte("MSH|^~\\&#|rest\r"),
-			want: hl7.DefaultDelimiters(),
-		},
-		{
-			name: "minimum length",
-			in:   []byte("MSH|^~\\&\r"),
-			want: hl7.DefaultDelimiters(),
-		},
-		{
-			name: "custom delimiters",
-			in:   []byte("MSH!@#%$|!rest\r"),
-			want: hl7.Delimiters{
-				Field:        '!',
-				Component:    '@',
-				Repetition:   '#',
-				Escape:       '%',
-				Subcomponent: '$',
-				Truncation:   '|',
+	t.Parallel()
+
+	t.Run("Valid", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name string
+			in   []byte
+			want hl7.Delimiters
+		}{
+			{
+				name: "standard",
+				in:   []byte("MSH|^~\\&#|rest\r"),
+				want: hl7.DefaultDelimiters(),
 			},
-		},
-	}
+			{
+				name: "minimum length",
+				in:   []byte("MSH|^~\\&\r"),
+				want: hl7.DefaultDelimiters(),
+			},
+			{
+				name: "custom delimiters",
+				in:   []byte("MSH!@#%$|!rest\r"),
+				want: hl7.Delimiters{
+					Field:        '!',
+					Component:    '@',
+					Repetition:   '#',
+					Escape:       '%',
+					Subcomponent: '$',
+					Truncation:   '|',
+				},
+			},
+		}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := hl7.DefaultDelimiters()
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
 
-			err := hl7.Extract(tt.in, &got)
-			if err != nil {
-				t.Fatalf("error = %v, want nil", err)
-			}
+				got := hl7.DefaultDelimiters()
 
-			if got != tt.want {
-				t.Fatalf(
-					"got wrong delimiters: %v, want %v",
-					got,
-					tt.want,
-				)
-			}
-		})
-	}
-}
+				err := hl7.Extract(tt.in, &got)
+				if err != nil {
+					t.Fatalf("error = %v, want nil", err)
+				}
 
-func TestExtract_Invalid(t *testing.T) {
-	tests := []struct {
-		name string
-		in   []byte
-	}{
-		{
-			name: "nil",
-			in:   nil,
-		},
-		{
-			name: "too short",
-			in:   []byte("MSH|^~\r"),
-		},
-		{
-			name: "wrong segment",
-			in:   []byte("PID|^~\\&\r"),
-		},
-		{
-			name: "duplicate delimiter",
-			in:   []byte("MSH||~\\&\r"),
-		},
-	}
+				if got != tt.want {
+					t.Fatalf(
+						"got wrong delimiters: %v, want %v",
+						got,
+						tt.want,
+					)
+				}
+			})
+		}
+	})
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := hl7.DefaultDelimiters()
+	t.Run("Invalid", func(t *testing.T) {
+		t.Parallel()
 
-			err := hl7.Extract(tt.in, &got)
-			if err == nil {
-				t.Fatalf("expected error, got nil; delimiters: %#v", got)
-			}
-		})
-	}
+		tests := []struct {
+			name string
+			in   []byte
+		}{
+			{
+				name: "nil",
+				in:   nil,
+			},
+			{
+				name: "too short",
+				in:   []byte("MSH|^~\r"),
+			},
+			{
+				name: "wrong segment",
+				in:   []byte("PID|^~\\&\r"),
+			},
+			{
+				name: "duplicate delimiter",
+				in:   []byte("MSH||~\\&\r"),
+			},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				got := hl7.DefaultDelimiters()
+
+				err := hl7.Extract(tt.in, &got)
+				if err == nil {
+					t.Fatalf("expected error, got nil; delimiters: %#v", got)
+				}
+			})
+		}
+	})
 }

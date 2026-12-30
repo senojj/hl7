@@ -120,7 +120,7 @@ func Parse(b []byte) (*Message, error) {
 	var m Message
 	err := parse(b, &m)
 	if err != nil {
-		return nil, err	
+		return nil, err
 	}
 	return &m, nil
 }
@@ -128,6 +128,6 @@ func Parse(b []byte) (*Message, error) {
 func (m *Message) Reset(b []byte) error {
 	m.raw = m.raw[:0]
 	m.children = m.children[:0]
-	m.offsets = m.offsets[:0]	
+	m.offsets = m.offsets[:0]
 	return parse(b, m)
 }
