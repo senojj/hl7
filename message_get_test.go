@@ -170,7 +170,7 @@ func TestMessageGetPath(t *testing.T) {
 func BenchmarkMessageGetPath(b *testing.B) {
 	paths := []hl7.Path{
 		hl7.MustCompilePath("MSH"),
-		hl7.MustCompilePath("NTE-3"),
+		hl7.MustCompilePath("NTE(1)-3"),
 	}
 
 	message, err := hl7.Parse(golden)

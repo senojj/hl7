@@ -52,7 +52,7 @@ func ExampleParse() {
 
 	fmt.Println(string(value))
 
-	// Output: "DOE"
+	// Output: DOE
 }
 
 func BenchmarkParse(b *testing.B) {

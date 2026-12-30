@@ -204,7 +204,7 @@ func TestGetPath(t *testing.T) {
 func BenchmarkGetPath(b *testing.B) {
 	paths := []hl7.Path{
 		hl7.MustCompilePath("MSH"),
-		hl7.MustCompilePath("NTE-3"),
+		hl7.MustCompilePath("NTE(1)-3"),
 	}
 
 	for _, path := range paths {
