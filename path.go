@@ -90,8 +90,16 @@ func alphaNumeric(b uint8) bool {
 
 const maxNumber uint32 = math.MaxUint32 / 10
 
-// CompilePath parses a terser-style path string such as
-// "PID-5(1)-2-3" into a Path.
+// CompilePath parses a terser-style path string into a Path.
+//
+// Examples are:
+//
+//  Segment: "OBX"
+//  Second Segment Occurrence: "OBX(1)"
+//  Third Field: "PID-3"
+//  Fourth Repetition: "PID-5(3)"
+//  Fourth Component: "ORU-3-4"
+//  Second Subcomponent: "PID-5-4-2"
 func CompilePath(s string) (Path, error) {
 	var p Path
 	if len(s) < 3 {
