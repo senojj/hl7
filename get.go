@@ -16,10 +16,52 @@ package hl7
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
-
-	"github.com/senojj/hl7/internal/twiddle"
+	"math/bits"
 )
+
+const (
+	loBits = 0x0101010101010101
+	hiBits = 0x8080808080808080
+)
+
+func indexNthByte(b []byte, sep byte, n int) int {
+	if n <= 0 || len(b) == 0 {
+		return -1
+	}
+
+	broadcast := uint64(sep) * loBits
+	i := 0
+
+	for ; i+8 <= len(b); i += 8 {
+		word := binary.NativeEndian.Uint64(b[i:])
+
+		x := word ^ broadcast
+
+		matches := (x - loBits) &^ x & hiBits
+
+		for matches != 0 {
+			tz := bits.TrailingZeros64(matches)
+			n--
+			if n == 0 {
+				return i + (tz >> 3)
+			}
+			matches &= matches - 1
+		}
+	}
+
+	for ; i < len(b); i++ {
+		if b[i] == sep {
+			n--
+			if n == 0 {
+				return i
+			}
+		}
+	}
+
+	return -1
+}
 
 func GetPath(b []byte, p Path) (value []byte, ok bool, err error) {
 	if b[len(b)-1] != '\r' {
@@ -78,7 +120,7 @@ func GetPath(b []byte, p Path) (value []byte, ok bool, err error) {
 
 	field := segment
 
-	idx = twiddle.IndexNthByte(field, delimiters.Field, int(p.field))
+	idx = indexNthByte(field, delimiters.Field, int(p.field))
 	if idx == -1 {
 		return nil, false, nil
 	}
@@ -92,7 +134,7 @@ func GetPath(b []byte, p Path) (value []byte, ok bool, err error) {
 	repetition := field
 
 	if p.repetition > 0 {
-		idx = twiddle.IndexNthByte(
+		idx = indexNthByte(
 			repetition,
 			delimiters.Repetition,
 			int(p.repetition),
@@ -115,7 +157,7 @@ func GetPath(b []byte, p Path) (value []byte, ok bool, err error) {
 	component := repetition
 
 	if p.component > 1 {
-		idx = twiddle.IndexNthByte(
+		idx = indexNthByte(
 			component,
 			delimiters.Component,
 			int(p.component)-1,
@@ -138,7 +180,7 @@ func GetPath(b []byte, p Path) (value []byte, ok bool, err error) {
 	subcomponent := component
 
 	if p.subcomponent > 1 {
-		idx = twiddle.IndexNthByte(
+		idx = indexNthByte(
 			subcomponent,
 			delimiters.Subcomponent,
 			int(p.subcomponent)-1,

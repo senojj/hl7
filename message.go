@@ -17,9 +17,15 @@ package hl7
 import (
 	"bytes"
 	"fmt"
-
-	"github.com/senojj/hl7/internal/node"
 )
+
+func pack(start, end uint32) uint64 {
+	return uint64(start) | (uint64(end) << 32)
+}
+
+func unpack(n uint64) (start, end uint32) {
+	return uint32(n), uint32(n >> 32)
+}
 
 type Message struct {
 	raw      []byte
@@ -47,7 +53,7 @@ func parse(b []byte, m *Message) error {
 
 	m.children = append(
 		m.children,
-		node.Pack(0, uint32(len(b)), node.Message),
+		pack(0, uint32(len(b))),
 	)
 	m.offsets = append(m.offsets, 1)
 
@@ -57,49 +63,46 @@ func parse(b []byte, m *Message) error {
 		if segmentLen > 0 {
 			m.children = append(
 				m.children,
-				node.Pack(cursor, cursor+segmentLen, node.Segment),
+				pack(cursor, cursor+segmentLen),
 			)
 		}
 		cursor += segmentLen + 1
 	}
 
-	levels := []struct {
-		sep  []byte
-		kind node.Kind
-	}{
-		{sep: []byte{delimiters.Field}, kind: node.Field},
-		{sep: []byte{delimiters.Repetition}, kind: node.Repetition},
-		{sep: []byte{delimiters.Component}, kind: node.Component},
-		{sep: []byte{delimiters.Subcomponent}, kind: node.Subcomponent},
+	levels := [4][]byte{
+		[]byte{delimiters.Field},
+		[]byte{delimiters.Repetition},
+		[]byte{delimiters.Component},
+		[]byte{delimiters.Subcomponent},
 	}
 
 	levelStart := uint32(1)
 	levelEnd := uint32(len(m.children))
 
-	for _, lvl := range levels {
+	for i, lvl := range levels {
 		for parentIdx := levelStart; parentIdx < levelEnd; parentIdx++ {
 			m.offsets = append(m.offsets, uint32(len(m.children)))
 
-			pStart, pEnd, _ := node.Unpack(m.children[parentIdx])
+			pStart, pEnd := unpack(m.children[parentIdx])
 			parentBytes := b[pStart:pEnd]
 
-			if lvl.kind == node.Repetition && parentIdx == m.offsets[1]+1 {
-				segStart, _, _ := node.Unpack(m.children[1])
+			if i == 1 && parentIdx == m.offsets[1]+1 {
+				segStart, _ := unpack(m.children[1])
 				if bytes.Equal(b[segStart:segStart+3], []byte("MSH")) {
 					m.children = append(
 						m.children,
-						node.Pack(pStart, pEnd, lvl.kind),
+						pack(pStart, pEnd),
 					)
 					continue
 				}
 			}
 
 			elemCursor := pStart
-			for piece := range bytes.SplitSeq(parentBytes, lvl.sep) {
+			for piece := range bytes.SplitSeq(parentBytes, lvl) {
 				pieceLen := uint32(len(piece))
 				m.children = append(
 					m.children,
-					node.Pack(elemCursor, elemCursor+pieceLen, lvl.kind),
+					pack(elemCursor, elemCursor+pieceLen),
 				)
 				elemCursor += pieceLen + 1
 			}

@@ -14,17 +14,13 @@
 
 package hl7
 
-import (
-	"github.com/senojj/hl7/internal/node"
-)
-
 func (m *Message) GetPath(p Path) (value []byte, ok bool) {
 	var segment []byte
 	n := p.occurrence + 1
 	i := m.offsets[0]
 
 	for ; i < m.offsets[1]; i++ {
-		segStart, segEnd, _ := node.Unpack(m.children[i])
+		segStart, segEnd := unpack(m.children[i])
 		segment = m.raw[segStart:segEnd]
 		if p.segment == [3]byte{segment[0], segment[1], segment[2]} {
 			n--
@@ -59,7 +55,7 @@ func (m *Message) GetPath(p Path) (value []byte, ok bool) {
 	}
 
 	if p.component < 1 {
-		head, tail, _ := node.Unpack(m.children[repIdx])
+		head, tail := unpack(m.children[repIdx])
 		value = m.raw[head:tail]
 		return value, len(value) > 0
 	}
@@ -73,7 +69,7 @@ func (m *Message) GetPath(p Path) (value []byte, ok bool) {
 	}
 
 	if p.subcomponent < 1 {
-		head, tail, _ := node.Unpack(m.children[compIdx])
+		head, tail := unpack(m.children[compIdx])
 		value = m.raw[head:tail]
 		return value, len(value) > 0
 	}
@@ -86,7 +82,7 @@ func (m *Message) GetPath(p Path) (value []byte, ok bool) {
 		return nil, false
 	}
 
-	head, tail, _ := node.Unpack(m.children[subcompIdx])
+	head, tail := unpack(m.children[subcompIdx])
 	value = m.raw[head:tail]
 	return value, len(value) > 0
 }
