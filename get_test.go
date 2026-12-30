@@ -200,3 +200,24 @@ func TestGetPath(t *testing.T) {
 		}
 	})
 }
+
+func BenchmarkGetPath(b *testing.B) {
+	paths := []hl7.Path{
+		hl7.MustCompilePath("MSH"),
+		hl7.MustCompilePath("NTE-3"),
+	}
+
+	for _, path := range paths {
+		b.Run(path.String(), func(b *testing.B) {
+			for b.Loop() {
+				_, ok, err := hl7.GetPath(golden, path)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if !ok {
+					b.Fatal("not found")
+				}
+			}
+		})
+	}
+}
