@@ -32,6 +32,21 @@ func TestMessageGetPath(t *testing.T) {
 			want []byte
 		}{
 			{
+				path: hl7.MustCompilePath("MSH-1"),
+				want: []byte("|"),
+			},
+			{
+				path: hl7.MustCompilePath("MSH-2"),
+				want: []byte("^~\\&"),
+			},
+			{
+				path: hl7.MustCompilePath("OBR-0"),
+				want: []byte(
+					"OBR|1|ORD1001|FIL2001|80053^COMPREHENSIVE METABOLIC PAN" +
+						"EL^LN|||20261222193000",
+				),
+			},
+			{
 				path: hl7.MustCompilePath("OBR"),
 				want: []byte(
 					"OBR|1|ORD1001|FIL2001|80053^COMPREHENSIVE METABOLIC PAN" +

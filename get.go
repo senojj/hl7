@@ -120,15 +120,32 @@ func GetPath(b []byte, p Path) (value []byte, ok bool, err error) {
 
 	field := segment
 
-	idx = indexNthByte(field, delimiters.Field, int(p.field))
+	header := p.segment == [3]byte{'M', 'S', 'H'}
+
+	fieldNum := p.field
+	
+	if header && fieldNum == 1 {
+		return segment[3:4], true, nil
+	}
+
+	if header && fieldNum > 1 {
+		fieldNum--
+	}
+
+	idx = indexNthByte(field, delimiters.Field, int(fieldNum))
 	if idx == -1 {
 		return nil, false, nil
 	}
+
 	field = segment[idx+1:]
 
 	idx = bytes.IndexByte(field, delimiters.Field)
 	if idx != -1 {
 		field = field[:idx]
+	}
+
+	if header && fieldNum == 1 {
+		return field, true, nil
 	}
 
 	repetition := field

@@ -42,6 +42,7 @@ func (m *Message) GetPath(p Path) (value []byte, ok bool) {
 	fieldEnd := m.offsets[i+1]
 
 	fieldIdx := fieldStart + p.field
+	fieldIdx-- // Field 0 isn't stored in the tree
 	if fieldIdx >= fieldEnd {
 		return nil, false
 	}

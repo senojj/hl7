@@ -46,7 +46,7 @@ func count(b []byte, delims Delimiters) uint32 {
 		n--
 	}
 
-	ctr := uint32(14)
+	ctr := uint32(10)
 	i := indexNthByte(b, delims.Field, 2) 
 	if i == -1 {
 		return ctr
@@ -69,7 +69,7 @@ func count(b []byte, delims Delimiters) uint32 {
 		cmp := uint32(bits.OnesCount64(match(word, c.cmp)))
 		sub := uint32(bits.OnesCount64(match(word, c.sub)))
 
-		ctr += car*5 + fld*4 + rep*3 + cmp*2 + sub
+		ctr += car + fld*4 + rep*3 + cmp*2 + sub
 
 		i += 8
 	}
@@ -77,7 +77,7 @@ func count(b []byte, delims Delimiters) uint32 {
 	for ; i < n; i++ {
 		word := uint64(b[i]) * ones
 		if match(word, c.car) != 0 {
-			ctr += 5 
+			ctr += 1 
 		} else if match(word, c.fld) != 0 {
 			ctr += 4
 		} else if match(word, c.rep) != 0 {
@@ -179,8 +179,6 @@ func parse(b []byte, m *Message) error {
 	_, mshEnd := unpack(children[1])
 	fld := delimiters.Field
 
-	children[child] = pack(0, 3)
-	child++
 	children[child] = pack(3, 4)
 	child++
 	
@@ -240,7 +238,11 @@ func parse(b []byte, m *Message) error {
 				continue
 			}
 
-			c := pStart
+			var c uint32
+			if delim == fld {
+				c = uint32(bytes.IndexByte(body[pStart:pEnd], fld) + 1)
+			}
+			c += pStart
 			for {
 				rel := bytes.IndexByte(body[c:pEnd], delim)
 				if rel == -1 {

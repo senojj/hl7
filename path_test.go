@@ -128,8 +128,8 @@ func TestCompilePath(t *testing.T) {
 				},
 			},
 			{
-				input: "MSH-0",
-				want:  Path{segment: [3]byte{'M', 'S', 'H'}, field: 0},
+				input: "MSH(0)-0(0)-0-0",
+				want:  Path{segment: [3]byte{'M', 'S', 'H'}},
 			},
 		}
 
@@ -168,12 +168,17 @@ func TestCompilePath(t *testing.T) {
 			"PID2)",
 			"PID()",
 			"PID-5()",
+			"PID-0(1)",
 			"PID(a)",
 			"PID-5(a)",
 			"PID-a",
 			"PID-5-a",
 			"PID-5-1-a",
 			"PID-5-1-2-3",
+			"PID-0-0-1",
+			"PID-0-1-0",
+			"PID-0-1-1",
+			"PID-1-0-1",
 			"PID-5(2)(3)",
 			"PID(2)(3)",
 			"PID((2))",
@@ -189,15 +194,26 @@ func TestCompilePath(t *testing.T) {
 			"OBR-1(9🙀)",
 			"OBR-1-9🙀",
 			"OBR-4-2-9🙀",
+			"MSH(1)",
+			"MSH-1(1)",
+			"MSH-1-1",
+			"MSH-1-1-1",
+			"MSH-2(1)",
+			"MSH-2-1",
+			"MSH-2-1-1",
 		}
 
 		for _, tc := range cases {
 			t.Run(tc, func(t *testing.T) {
 				t.Parallel()
 
-				_, err := CompilePath(tc)
+				path, err := CompilePath(tc)
 				if !errors.Is(err, ErrInvalidPath) {
-					t.Errorf("expected InvalidPath error, got: %v", err)
+					t.Errorf(
+						"expected InvalidPath error, got: %v with: %s",
+						err,
+						path.String(),
+					)
 				}
 			})
 		}

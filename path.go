@@ -54,6 +54,68 @@ type Path struct {
 	subcomponent uint32
 }
 
+func validate(p *Path) error {
+	var on uint8
+	if p.subcomponent > 0 {
+		on |= 1 << 0	
+	}
+	if p.component > 0 {
+		on |= 1 << 1
+	}
+	if p.field > 0 {
+		on |= 1 << 2 
+	}	
+
+	switch on {
+	case 1, 2, 3, 5:
+		return fmt.Errorf(
+			"%w: non-zero index proceeds zero index",
+			ErrInvalidPath, 
+		)
+	}
+
+	if p.repetition > 0 && p.field == 0 {
+		return fmt.Errorf(
+			"%w: zero index does not repeat",
+			ErrInvalidPath,
+		)
+	}
+
+	if p.segment == [3]byte{'M', 'S', 'H'} {
+		if p.occurrence > 0 {
+			return fmt.Errorf("%w: MSH occurs only once", ErrInvalidPath)
+		}
+
+		if p.field > 0 && p.field < 3 {
+			if p.repetition > 0 {
+				return fmt.Errorf(
+					"%w: MSH-%d does not repeat",
+					ErrInvalidPath,
+					p.field,
+				)
+			}
+
+			if p.component > 0 {
+				return fmt.Errorf(
+					"%w: MSH-%d has no components",
+					ErrInvalidPath,
+					p.field,
+				)
+			}
+
+			if p.subcomponent > 0 {
+				return fmt.Errorf(
+					"%w: MSH-%d has no subcomponents",
+					ErrInvalidPath,
+					p.field,
+				)
+			}
+		}
+	}
+
+	return nil
+}
+
 func (p *Path) String() string {
 	var builder strings.Builder
 	var buf [10]byte
@@ -230,6 +292,10 @@ func CompilePath(s string) (Path, error) {
 
 	switch state {
 	case segment, segmentDone, fieldDone:
+		err := validate(&p)
+		if err != nil {
+			return Path{}, err
+		}
 		return p, nil
 
 	case field:
@@ -266,6 +332,11 @@ func CompilePath(s string) (Path, error) {
 			state>>8,
 			uint8(state),
 		)
+	}
+
+	err := validate(&p)
+	if err != nil {
+		return Path{}, err
 	}
 	return p, nil
 }
