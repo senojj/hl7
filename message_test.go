@@ -22,7 +22,7 @@ import (
 	"github.com/senojj/hl7"
 )
 
-func ExampleParse() {
+func ExampleMessage_GetPath() {
 	data := "MSH|^~\\&|LAB_SYS|MAIN_HOSP|EHR_APP|CLINIC_A|20261222201000" +
 		"||ORU^R01^ORU_R01|MSG00001|P|2.7\r" +
 		"PID|1||123456^^^HOSP^MR~987-65-4321^^^SSA^SS||DOE^JOHN^A^JR" +
@@ -50,9 +50,7 @@ func ExampleParse() {
 		log.Fatal("not found")
 	}
 
-	fmt.Println(string(value))
-
-	// Output: DOE
+	fmt.Println(string(value)) // Output: DOE
 }
 
 func BenchmarkParse(b *testing.B) {

@@ -130,7 +130,7 @@ func parse(b []byte, m *Message) error {
 		return err
 	}
 
-	m.raw = append(m.raw, b...)
+	m.raw = b
 
 	size := count(b, delimiters)
 
