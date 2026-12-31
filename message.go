@@ -19,7 +19,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/bits"
-	"slices"
 )
 
 const ones = uint64(0x0101010101010101)
@@ -43,6 +42,16 @@ func count(b []byte, delims Delimiters) uint32 {
 		return 0
 	}
 
+	if b[n-1] == SegmentTerminator {
+		n--
+	}
+
+	ctr := uint32(14)
+	i := indexNthByte(b, delims.Field, 2) 
+	if i == -1 {
+		return ctr
+	}
+
 	c := counter{
 		car: ones * uint64(SegmentTerminator),
 		fld: ones * uint64(delims.Field),
@@ -51,38 +60,32 @@ func count(b []byte, delims Delimiters) uint32 {
 		sub: ones * uint64(delims.Subcomponent),
 	}
 	
-	if b[n-1] == SegmentTerminator {
-		n--
-	}
-
-	ctr := uint32(4)
-	i := indexNthByte(b, delims.Field, 2) 
-	if i == -1 {
-		return ctr
-	}
-	i++
-
 	for i+8 <= n {
 		word := binary.LittleEndian.Uint64(b[i:])
 		
-		hits := match(word, c.car) |
-				match(word, c.fld) |
-				match(word, c.rep) |
-				match(word, c.cmp) |
-				match(word, c.sub)
+		car := uint32(bits.OnesCount64(match(word, c.car)))
+		fld := uint32(bits.OnesCount64(match(word, c.fld)))
+		rep := uint32(bits.OnesCount64(match(word, c.rep)))
+		cmp := uint32(bits.OnesCount64(match(word, c.cmp)))
+		sub := uint32(bits.OnesCount64(match(word, c.sub)))
 
-		ctr += uint32(bits.OnesCount64(hits))
+		ctr += car*5 + fld*4 + rep*3 + cmp*2 + sub
+
 		i += 8
 	}
 
 	for ; i < n; i++ {
 		word := uint64(b[i]) * ones
-		if (match(word, c.car) |
-			match(word, c.fld) |
-			match(word, c.rep) |
-			match(word, c.cmp) |
-			match(word, c.sub)) != 0 {
-			ctr++
+		if match(word, c.car) != 0 {
+			ctr += 5 
+		} else if match(word, c.fld) != 0 {
+			ctr += 4
+		} else if match(word, c.rep) != 0 {
+			ctr += 3
+		} else if match(word, c.cmp) != 0 {
+			ctr += 2
+		} else if match(word, c.sub) != 0 {
+			ctr += 1
 		}
 	}
 	
@@ -110,11 +113,13 @@ type Message struct {
 }
 
 func parse(b []byte, m *Message) error {
-	if b[len(b)-1] != SegmentTerminator {
+	n := len(b)
+
+	if n == 0 || b[n-1] != SegmentTerminator {
 		return fmt.Errorf(
 			"%w: improper termination: 0x%02x",
 			ErrInvalidMessage,
-			b[len(b)-1],
+			b[n-1],
 		)
 	}
 
@@ -129,72 +134,134 @@ func parse(b []byte, m *Message) error {
 
 	size := count(b, delimiters)
 
-	m.children = slices.Grow(m.children, int(size))
-	m.offsets = slices.Grow(m.offsets, int(size+1))
+	if cap(m.children) < int(size) {
+		m.children = make([]uint64, size)
+	} else { 
+		m.children = m.children[:size]
+	}
 
-	m.children = append(
-		m.children,
-		pack(0, uint32(len(b))),
-	)
-	m.offsets = append(m.offsets, 1)
+	if cap(m.offsets) < int(size+1) {
+		m.offsets = make([]uint32, size+1)
+	} else { 
+		m.offsets = m.offsets[:size+1]
+	}
+
+	children := m.children
+	offsets := m.offsets
+
+	body :=	b[:n-1] 
+	bodyLen := uint32(len(body))
+
+	children[0] = pack(0, uint32(n))
+	offsets[0] = 1
+
+	child := uint32(1)
+	offset := uint32(1) 
 
 	cursor := uint32(0)
-	for segment := range bytes.SplitSeq(b, []byte{SegmentTerminator}) {
-		segmentLen := uint32(len(segment))
-		if segmentLen > 0 {
-			m.children = append(
-				m.children,
-				pack(cursor, cursor+segmentLen),
-			)
+	for {
+		rel := bytes.IndexByte(body[cursor:], SegmentTerminator)
+		if rel == -1 {
+			children[child] = pack(cursor, bodyLen)
+			child++
+			break
 		}
-		cursor += segmentLen + 1
+		end := cursor + uint32(rel)
+		children[child] = pack(cursor, end)
+		child++
+		cursor = end + 1
 	}
 
-	levels := [4][]byte{
-		[]byte{delimiters.Field},
-		[]byte{delimiters.Repetition},
-		[]byte{delimiters.Component},
-		[]byte{delimiters.Subcomponent},
+	segmentEnd := child
+	offsets[offset] = segmentEnd
+	offset++
+
+	_, mshEnd := unpack(children[1])
+	fld := delimiters.Field
+
+	children[child] = pack(0, 3)
+	child++
+	children[child] = pack(3, 4)
+	child++
+	
+	msh2End := indexNthByte(body[:mshEnd], fld, 2)
+	if msh2End == -1 {
+		msh2End = int(mshEnd)
+	}
+	if msh2End > 4 {
+		children[child] = pack(4, uint32(msh2End))
+		child++
+	}
+	if uint32(msh2End) < mshEnd {
+		c := uint32(msh2End) + 1
+		for {
+			rel := bytes.IndexByte(body[c:mshEnd], fld)
+			if rel == -1 {
+				children[child] = pack(c, mshEnd)
+				child++
+				break
+			}
+			end := c + uint32(rel)
+			children[child] = pack(c, end)
+			child++
+			c = end + 1
+		}
 	}
 
-	levelStart := uint32(1)
-	levelEnd := uint32(len(m.children))
+	delims := [4]byte{
+		delimiters.Field,
+		delimiters.Repetition,
+		delimiters.Component,
+		delimiters.Subcomponent,
+	}
 
-	for i, lvl := range levels {
-		for parentIdx := levelStart; parentIdx < levelEnd; parentIdx++ {
-			m.offsets = append(m.offsets, uint32(len(m.children)))
+	parentIdx := uint32(2)
+	levelEnd := segmentEnd
 
-			pStart, pEnd := unpack(m.children[parentIdx])
-			parentBytes := b[pStart:pEnd]
+	for lvlIdx := 0; lvlIdx < 4; lvlIdx++ {
+		delim := delims[lvlIdx]
 
-			if i == 1 && parentIdx == m.offsets[1]+1 {
-				segStart, _ := unpack(m.children[1])
-				if bytes.Equal(b[segStart:segStart+3], []byte("MSH")) {
-					m.children = append(
-						m.children,
-						pack(pStart, pEnd),
-					)
-					continue
+		for ; parentIdx < levelEnd; parentIdx++ {
+			offsets[offset] = child
+			offset++
+
+			pStart, pEnd := unpack(children[parentIdx])
+
+			if pStart == 4 {
+				// Parent begins MSH-2
+				children[child] = pack(pStart, pEnd)
+				child++
+				continue
+			}
+
+			if pStart == pEnd {
+				children[child] = pack(pStart, pEnd)
+				child++
+				continue
+			}
+
+			c := pStart
+			for {
+				rel := bytes.IndexByte(body[c:pEnd], delim)
+				if rel == -1 {
+					children[child] = pack(c, pEnd)
+					child++
+					break
 				}
-			}
-
-			elemCursor := pStart
-			for piece := range bytes.SplitSeq(parentBytes, lvl) {
-				pieceLen := uint32(len(piece))
-				m.children = append(
-					m.children,
-					pack(elemCursor, elemCursor+pieceLen),
-				)
-				elemCursor += pieceLen + 1
+				end := c + uint32(rel)
+				children[child] = pack(c, end)
+				child++
+				c = end + 1
 			}
 		}
-		levelStart = levelEnd
-		levelEnd = uint32(len(m.children))
+
+		parentIdx = levelEnd
+		levelEnd = child
 	}
 
-	totalNodes := uint32(len(m.children))
-	for uint32(len(m.offsets)) <= totalNodes {
-		m.offsets = append(m.offsets, totalNodes)
+	for offset <= child {
+		offsets[offset] = child
+		offset++
 	}
 
 	return nil
