@@ -47,7 +47,7 @@ func count(b []byte, delims Delimiters) uint32 {
 	}
 
 	ctr := uint32(10)
-	i := indexNthByte(b, delims.Field, 2) 
+	i := indexNthByte(b, delims.Field, 2)
 	if i == -1 {
 		return ctr
 	}
@@ -59,10 +59,10 @@ func count(b []byte, delims Delimiters) uint32 {
 		cmp: ones * uint64(delims.Component),
 		sub: ones * uint64(delims.Subcomponent),
 	}
-	
+
 	for i+8 <= n {
 		word := binary.LittleEndian.Uint64(b[i:])
-		
+
 		car := uint32(bits.OnesCount64(match(word, c.car)))
 		fld := uint32(bits.OnesCount64(match(word, c.fld)))
 		rep := uint32(bits.OnesCount64(match(word, c.rep)))
@@ -77,7 +77,7 @@ func count(b []byte, delims Delimiters) uint32 {
 	for ; i < n; i++ {
 		word := uint64(b[i]) * ones
 		if match(word, c.car) != 0 {
-			ctr += 1 
+			ctr += 1
 		} else if match(word, c.fld) != 0 {
 			ctr += 4
 		} else if match(word, c.rep) != 0 {
@@ -88,7 +88,7 @@ func count(b []byte, delims Delimiters) uint32 {
 			ctr += 1
 		}
 	}
-	
+
 	return ctr
 }
 
@@ -136,27 +136,27 @@ func parse(b []byte, m *Message) error {
 
 	if cap(m.children) < int(size) {
 		m.children = make([]uint64, size)
-	} else { 
+	} else {
 		m.children = m.children[:size]
 	}
 
 	if cap(m.offsets) < int(size+1) {
 		m.offsets = make([]uint32, size+1)
-	} else { 
+	} else {
 		m.offsets = m.offsets[:size+1]
 	}
 
 	children := m.children
 	offsets := m.offsets
 
-	body :=	b[:n-1] 
+	body := b[:n-1]
 	bodyLen := uint32(len(body))
 
 	children[0] = pack(0, uint32(n))
 	offsets[0] = 1
 
 	child := uint32(1)
-	offset := uint32(1) 
+	offset := uint32(1)
 
 	cursor := uint32(0)
 	for {
@@ -181,7 +181,7 @@ func parse(b []byte, m *Message) error {
 
 	children[child] = pack(3, 4)
 	child++
-	
+
 	msh2End := indexNthByte(body[:mshEnd], fld, 2)
 	if msh2End == -1 {
 		msh2End = int(mshEnd)
@@ -269,6 +269,17 @@ func parse(b []byte, m *Message) error {
 	return nil
 }
 
+// Parse parses an HL7v2 message and returns, if successful, a [Message] object
+// that can be used to perform multiple fast lookups over the same data.
+//
+// Parsing a message can be slower than running ad-hoc lookups on the data, so
+// the benefits of parsing are usually realized when many lookups will be run
+// over the same data. When only running a small number of lookups on the data,
+// first consider using the [GetPath] function.
+//
+// The returned message does not take ownership of or copy the data from b. All
+// lookups on the message return a slice into b. The message never alters the
+// data of b, and is only valid for the lifetime of b.
 func Parse(b []byte) (*Message, error) {
 	var m Message
 	err := parse(b, &m)

@@ -57,20 +57,20 @@ type Path struct {
 func validate(p *Path) error {
 	var on uint8
 	if p.subcomponent > 0 {
-		on |= 1 << 0	
+		on |= 1 << 0
 	}
 	if p.component > 0 {
 		on |= 1 << 1
 	}
 	if p.field > 0 {
-		on |= 1 << 2 
-	}	
+		on |= 1 << 2
+	}
 
 	switch on {
 	case 1, 2, 3, 5:
 		return fmt.Errorf(
 			"%w: non-zero index proceeds zero index",
-			ErrInvalidPath, 
+			ErrInvalidPath,
 		)
 	}
 
@@ -156,12 +156,12 @@ const maxNumber uint32 = math.MaxUint32 / 10
 //
 // Examples are:
 //
-//  Segment: "OBX"
-//  Second Segment Occurrence: "OBX(1)"
-//  Third Field: "PID-3"
-//  Fourth Repetition: "PID-5(3)"
-//  Fourth Component: "ORU-3-4"
-//  Second Subcomponent: "PID-5-4-2"
+//	Segment: "OBX"
+//	Second Segment Occurrence: "OBX(1)"
+//	Third Field: "PID-3"
+//	Fourth Repetition: "PID-5(3)"
+//	Fourth Component: "ORU-3-4"
+//	Second Subcomponent: "PID-5-4-2"
 func CompilePath(s string) (Path, error) {
 	var p Path
 	if len(s) < 3 {

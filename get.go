@@ -123,7 +123,7 @@ func GetPath(b []byte, p Path) (value []byte, ok bool, err error) {
 	header := p.segment == [3]byte{'M', 'S', 'H'}
 
 	fieldNum := p.field
-	
+
 	if header && fieldNum == 1 {
 		return segment[3:4], true, nil
 	}
