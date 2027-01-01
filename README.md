@@ -2,6 +2,8 @@
 
 An HL7v2 parser and query library intended for high-throughput.
 
+Crafted deliberately by hand.
+
 ---
 
 ## Features

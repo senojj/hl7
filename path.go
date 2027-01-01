@@ -116,6 +116,7 @@ func validate(p *Path) error {
 	return nil
 }
 
+// String returns the text representation of the path.
 func (p *Path) String() string {
 	var builder strings.Builder
 	var buf [10]byte
@@ -152,7 +153,7 @@ func alphaNumeric(b uint8) bool {
 
 const maxNumber uint32 = math.MaxUint32 / 10
 
-// CompilePath parses a terser-style path string into a Path.
+// CompilePath parses a terser-style path string into a [Path], if successful.
 //
 // Examples are:
 //
@@ -162,6 +163,15 @@ const maxNumber uint32 = math.MaxUint32 / 10
 //	Fourth Repetition: "PID-5(3)"
 //	Fourth Component: "ORU-3-4"
 //	Second Subcomponent: "PID-5-4-2"
+//
+// Zero-value indices cannot precede a non-zero-value index, except for
+// occurrence and repetition indices. For example, the following paths are not
+// valid:
+//
+//	"OBX-0-1-1"
+//	"ORU-1-0-1"
+//
+// However, trailing zero-value indices are valid.
 func CompilePath(s string) (Path, error) {
 	var p Path
 	if len(s) < 3 {
@@ -341,6 +351,9 @@ func CompilePath(s string) (Path, error) {
 	return p, nil
 }
 
+// MustCompilePath is like [CompilePath] but panics if the path cannot be
+// parsed. It simplifies safe initialization of global variables holding
+// compiled paths.
 func MustCompilePath(path string) Path {
 	p, err := CompilePath(path)
 	if err != nil {
